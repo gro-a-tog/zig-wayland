@@ -7,7 +7,9 @@ test "snapshot" {
     const actual_file = try std.fs.cwd().openFile(build_options.snapshot_actual, .{});
     defer actual_file.close();
 
-    const actual = try actual_file.readToEndAlloc(std.testing.allocator, 4 * 1024 * 1024 * 1024);
+    var read_buf: [4096]u8 = undefined;
+    var reader = actual_file.reader(&read_buf);
+    const actual = try reader.interface.allocRemaining(std.testing.allocator, .limited(4 * 1024 * 1024 * 1024));
     defer std.testing.allocator.free(actual);
 
     if (!std.mem.eql(u8, expected, actual)) {

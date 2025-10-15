@@ -3,7 +3,7 @@ const assert = std.debug.assert;
 const posix = std.posix;
 const fs = std.fs;
 const fmt = std.fmt;
-const io = std.io;
+const Io = std.Io;
 const mem = std.mem;
 const fmtId = std.zig.fmtId;
 
@@ -11,8 +11,8 @@ const log = std.log.scoped(.@"zig-wayland");
 
 const xml = @import("xml.zig");
 
-const gpa = general_purpose_allocator.allocator();
-var general_purpose_allocator = std.heap.GeneralPurposeAllocator(.{}){};
+const gpa = debug_allocator.allocator();
+var debug_allocator = std.heap.DebugAllocator(.{}){};
 
 pub const Target = struct {
     /// Name of the target global interface
@@ -26,7 +26,7 @@ pub const Target = struct {
 };
 
 pub fn main() !void {
-    defer assert(general_purpose_allocator.deinit() == .ok);
+    defer assert(debug_allocator.deinit() == .ok);
 
     var protocols: std.ArrayList([]const u8) = .empty;
     defer protocols.deinit(gpa);
@@ -56,7 +56,7 @@ pub fn main() !void {
 
     const out_path = out_path_opt orelse return error.MissingArg;
 
-    var buffer: io.Writer.Allocating = .init(gpa);
+    var buffer: Io.Writer.Allocating = .init(gpa);
 
     try scan(&buffer.writer, protocols.items, targets.items);
 
@@ -78,7 +78,7 @@ pub fn main() !void {
 }
 
 fn scan(
-    writer: *io.Writer,
+    writer: *Io.Writer,
     protocols: []const []const u8,
     targets: []const Target,
 ) !void {
@@ -161,7 +161,7 @@ const Side = enum {
 
 const Scanner = struct {
     /// Map from namespace to source code content of the namespace.
-    const Map = std.StringArrayHashMap(io.Writer.Allocating);
+    const Map = std.StringArrayHashMap(Io.Writer.Allocating);
     client: Map = Map.init(gpa),
     server: Map = Map.init(gpa),
     common: Map = Map.init(gpa),
@@ -200,7 +200,9 @@ const Scanner = struct {
         var arena = std.heap.ArenaAllocator.init(gpa);
         defer arena.deinit();
 
-        const xml_bytes = try xml_file.readToEndAlloc(arena.allocator(), 512 * 4096);
+        var read_buf: [4096]u8 = undefined;
+        var xml_reader = xml_file.reader(&read_buf);
+        const xml_bytes = try xml_reader.interface.allocRemaining(arena.allocator(), .limited(512 * 4096));
         const protocol = Protocol.parseXML(arena.allocator(), xml_bytes) catch |err| {
             fatal("failed to parse {s}: {s}", .{ xml_path, @errorName(err) });
         };
@@ -416,7 +418,7 @@ const Protocol = struct {
         }
     }
 
-    fn emit(protocol: Protocol, side: Side, targets: []const Target, writer: *io.Writer) !void {
+    fn emit(protocol: Protocol, side: Side, targets: []const Target, writer: *Io.Writer) !void {
         for (protocol.version_locked_interfaces) |interface| {
             assert(interface.version == 1);
             try interface.emit(side, 1, protocol.namespace, writer);
@@ -441,7 +443,7 @@ const Protocol = struct {
         }
     }
 
-    fn emitCommon(protocol: Protocol, targets: []const Target, writer: *io.Writer) !void {
+    fn emitCommon(protocol: Protocol, targets: []const Target, writer: *Io.Writer) !void {
         for (protocol.version_locked_interfaces) |interface| {
             assert(interface.version == 1);
             try interface.emitCommon(1, writer);
@@ -538,7 +540,7 @@ const Interface = struct {
         return error.UnexpectedEndOfFile;
     }
 
-    fn emit(interface: Interface, side: Side, target_version: u32, namespace: []const u8, writer: *io.Writer) !void {
+    fn emit(interface: Interface, side: Side, target_version: u32, namespace: []const u8, writer: *Io.Writer) !void {
         try writer.print(
             \\pub const {[type]f} = opaque {{
             \\ pub const generated_version = {[version]};
@@ -764,7 +766,7 @@ const Interface = struct {
         try writer.writeAll("};\n");
     }
 
-    fn emitCommon(interface: Interface, target_version: ?u32, writer: *io.Writer) !void {
+    fn emitCommon(interface: Interface, target_version: ?u32, writer: *Io.Writer) !void {
         try writer.print("const {f} = struct {{", .{fmtId(trimPrefix(interface.name))});
 
         try writer.print(
@@ -867,7 +869,7 @@ const Message = struct {
         return error.UnexpectedEndOfFile;
     }
 
-    fn emitField(message: Message, side: Side, writer: *io.Writer) !void {
+    fn emitField(message: Message, side: Side, writer: *Io.Writer) !void {
         try writer.print("{f}", .{fmtId(message.name)});
         if (message.args.len == 0) {
             try writer.writeAll(": void,");
@@ -893,7 +895,7 @@ const Message = struct {
         try writer.writeAll("},\n");
     }
 
-    fn emitFn(message: Message, side: Side, writer: *io.Writer, interface: Interface, opcode: usize) !void {
+    fn emitFn(message: Message, side: Side, writer: *Io.Writer, interface: Interface, opcode: usize) !void {
         try writer.writeAll("pub fn ");
         if (side == .server) {
             if (message.kind == .destructor) {
@@ -1018,7 +1020,7 @@ const Message = struct {
         try writer.writeAll("}\n");
     }
 
-    fn emitCommon(message: Message, writer: *io.Writer) !void {
+    fn emitCommon(message: Message, writer: *Io.Writer) !void {
         try writer.print(
             \\.{{ .name = "{s}", .signature = "
         , .{message.name});
@@ -1129,7 +1131,7 @@ const Arg = struct {
         return error.UnexpectedEndOfFile;
     }
 
-    fn emitSignature(arg: Arg, writer: *io.Writer) !void {
+    fn emitSignature(arg: Arg, writer: *Io.Writer) !void {
         switch (arg.kind) {
             .int => try writer.writeByte('i'),
             .uint => try writer.writeByte('u'),
@@ -1151,7 +1153,7 @@ const Arg = struct {
         }
     }
 
-    fn emitType(arg: Arg, side: Side, writer: *io.Writer) !void {
+    fn emitType(arg: Arg, side: Side, writer: *Io.Writer) !void {
         switch (arg.kind) {
             .int, .uint => {
                 if (arg.enum_name) |name| {
@@ -1239,7 +1241,7 @@ const Enum = struct {
         return error.UnexpectedEndOfFile;
     }
 
-    fn emit(e: Enum, target_version: u32, writer: *io.Writer) !void {
+    fn emit(e: Enum, target_version: u32, writer: *Io.Writer) !void {
         try writer.print("const {f}", .{titleCase(e.name)});
 
         if (e.bitfield) {
@@ -1336,7 +1338,7 @@ const Case = enum { title, camel };
 
 fn formatCaseImpl(comptime case: Case, comptime trim: bool) type {
     return struct {
-        pub fn f(bytes: []const u8, writer: *io.Writer) io.Writer.Error!void {
+        pub fn f(bytes: []const u8, writer: *Io.Writer) Io.Writer.Error!void {
             if (case == .camel and std.zig.Token.getKeyword(bytes) != null) {
                 try writer.print("@\"{s}\"", .{bytes});
                 return;
@@ -1371,7 +1373,7 @@ fn camelCaseTrim(bytes: []const u8) fmt.Alt([]const u8, formatCaseImpl(.camel, t
     return .{ .data = bytes };
 }
 
-fn printAbsolute(side: Side, writer: *io.Writer, interface: []const u8) !void {
+fn printAbsolute(side: Side, writer: *Io.Writer, interface: []const u8) !void {
     try writer.print("{s}.{s}.{f}", .{
         @tagName(side),
         prefix(interface) orelse return error.MissingPrefix,
