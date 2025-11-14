@@ -8,7 +8,9 @@ test "snapshot" {
     defer actual_file.close();
 
     var read_buf: [4096]u8 = undefined;
-    var reader = actual_file.reader(&read_buf);
+    var threaded_io = std.Io.Threaded.init_single_threaded;
+    const io = threaded_io.io();
+    var reader = actual_file.reader(io, &read_buf);
     const actual = try reader.interface.allocRemaining(std.testing.allocator, .limited(4 * 1024 * 1024 * 1024));
     defer std.testing.allocator.free(actual);
 

@@ -201,7 +201,9 @@ const Scanner = struct {
         defer arena.deinit();
 
         var read_buf: [4096]u8 = undefined;
-        var xml_reader = xml_file.reader(&read_buf);
+        var threaded_io = Io.Threaded.init_single_threaded;
+        const io = threaded_io.io();
+        var xml_reader = xml_file.reader(io, &read_buf);
         const xml_bytes = try xml_reader.interface.allocRemaining(arena.allocator(), .limited(512 * 4096));
         const protocol = Protocol.parseXML(arena.allocator(), xml_bytes) catch |err| {
             fatal("failed to parse {s}: {s}", .{ xml_path, @errorName(err) });
