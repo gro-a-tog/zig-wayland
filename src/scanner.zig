@@ -25,7 +25,7 @@ pub const Target = struct {
     version: u32,
 };
 
-pub fn main(init: std.process.Init.Minimal) !void {
+pub fn main(init: std.process.Init) !void {
     defer assert(debug_allocator.deinit() == .ok);
 
     var protocols: std.ArrayList([]const u8) = .empty;
@@ -36,21 +36,28 @@ pub fn main(init: std.process.Init.Minimal) !void {
 
     var out_path_opt: ?[]const u8 = null;
 
-    var args = init.args.iterate();
+    const arena = init.arena.allocator();
+    const args = try init.minimal.args.toSlice(arena);
 
-    while (args.next()) |arg| {
+    var i: usize = 1; // skip argv[0]
+    while (i < args.len) : (i += 1) {
+        const arg = args[i];
         if (mem.eql(u8, arg, "-i")) {
-            const protocol_path = args.next() orelse return error.MissingArg;
+            i += 1;
+            const protocol_path = if (i < args.len) args[i] else return error.MissingArg;
             try protocols.append(gpa, protocol_path);
         } else if (mem.eql(u8, arg, "-g")) {
-            const name = args.next() orelse return error.MissingArg;
-            const version = args.next() orelse return error.MissingArg;
+            i += 1;
+            const name = if (i < args.len) args[i] else return error.MissingArg;
+            i += 1;
+            const version = if (i < args.len) args[i] else return error.MissingArg;
             try targets.append(gpa, .{
                 .name = name,
                 .version = try fmt.parseInt(u32, version, 10),
             });
         } else if (mem.eql(u8, arg, "-o")) {
-            out_path_opt = args.next() orelse return error.MissingArg;
+            i += 1;
+            out_path_opt = if (i < args.len) args[i] else return error.MissingArg;
         }
     }
 
