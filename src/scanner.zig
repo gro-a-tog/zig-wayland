@@ -73,11 +73,13 @@ pub fn main(init: std.process.Init) !void {
     var tree = try std.zig.Ast.parse(gpa, generated, .zig);
     defer tree.deinit(gpa);
 
-    const out_file = try std.fs.createFileAbsolute(out_path, .{});
-    defer out_file.close();
+    var threaded_io = Io.Threaded.init_single_threaded;
+    const io = threaded_io.io();
+    const out_file = try Io.Dir.createFileAbsolute(io, out_path, .{});
+    defer out_file.close(io);
 
     var out_buf: [4096]u8 = undefined;
-    var out_writer = out_file.writer(&out_buf);
+    var out_writer = out_file.writer(io, &out_buf);
 
     try tree.render(gpa, &out_writer.interface, .{});
 
@@ -201,15 +203,14 @@ const Scanner = struct {
     }
 
     fn scanProtocol(scanner: *Scanner, xml_path: []const u8) !void {
-        const xml_file = try fs.cwd().openFile(xml_path, .{});
-        defer xml_file.close();
-
         var arena = std.heap.ArenaAllocator.init(gpa);
         defer arena.deinit();
 
         var read_buf: [4096]u8 = undefined;
         var threaded_io = Io.Threaded.init_single_threaded;
         const io = threaded_io.io();
+        const xml_file = try Io.Dir.cwd().openFile(io, xml_path, .{});
+        defer xml_file.close(io);
         var xml_reader = xml_file.reader(io, &read_buf);
         const xml_bytes = try xml_reader.interface.allocRemaining(arena.allocator(), .limited(512 * 4096));
         const protocol = Protocol.parseXML(arena.allocator(), xml_bytes) catch |err| {
