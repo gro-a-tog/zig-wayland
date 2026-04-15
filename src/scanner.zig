@@ -1,6 +1,5 @@
 const std = @import("std");
 const assert = std.debug.assert;
-const posix = std.posix;
 const fs = std.fs;
 const fmt = std.fmt;
 const Io = std.Io;
@@ -1393,5 +1392,5 @@ fn printAbsolute(side: Side, writer: *Io.Writer, interface: []const u8) !void {
 
 inline fn fatal(comptime msg: []const u8, args: anytype) noreturn {
     log.err(msg, args);
-    posix.exit(1);
+    std.process.exit(1);
 }
