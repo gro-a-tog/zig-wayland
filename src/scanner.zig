@@ -25,7 +25,7 @@ pub const Target = struct {
     version: u32,
 };
 
-pub fn main() !void {
+pub fn main(init: std.process.Init.Minimal) !void {
     defer assert(debug_allocator.deinit() == .ok);
 
     var protocols: std.ArrayList([]const u8) = .empty;
@@ -36,7 +36,7 @@ pub fn main() !void {
 
     var out_path_opt: ?[]const u8 = null;
 
-    var args = std.process.args();
+    var args = init.args.iterate();
 
     while (args.next()) |arg| {
         if (mem.eql(u8, arg, "-i")) {
