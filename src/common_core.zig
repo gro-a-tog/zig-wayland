@@ -275,18 +275,20 @@ fn Dispatcher(comptime Obj: type, comptime Data: type) type {
             _: *const Message,
             args: [*]Argument,
         ) callconv(.c) c_int {
-            inline for (@typeInfo(Payload).@"union".fields, 0..) |payload_field, payload_num| {
+            const payload_info = @typeInfo(Payload).@"union";
+            inline for (payload_info.field_names, payload_info.field_types, 0..) |payload_field_name, PayloadField, payload_num| {
                 if (payload_num == opcode) {
-                    var payload_data: payload_field.type = undefined;
-                    if (payload_field.type != void) {
-                        inline for (@typeInfo(payload_field.type).@"struct".fields, 0..) |f, i| {
-                            switch (@typeInfo(f.type)) {
+                    var payload_data: PayloadField = undefined;
+                    if (PayloadField != void) {
+                        const pf_info = @typeInfo(PayloadField).@"struct";
+                        inline for (pf_info.field_names, pf_info.field_types, 0..) |f_name, F, i| {
+                            switch (@typeInfo(F)) {
                                 // signed/unsigned ints, fds, new_ids, bitfield enums
-                                .int, .@"struct" => @field(payload_data, f.name) = @as(f.type, @bitCast(args[i].u)),
+                                .int, .@"struct" => @field(payload_data, f_name) = @as(F, @bitCast(args[i].u)),
                                 // objects, strings, arrays
-                                .pointer, .optional => @field(payload_data, f.name) = @as(f.type, @ptrFromInt(@intFromPtr(args[i].o))),
+                                .pointer, .optional => @field(payload_data, f_name) = @as(F, @ptrFromInt(@intFromPtr(args[i].o))),
                                 // non-bitfield enums
-                                .@"enum" => @field(payload_data, f.name) = @as(f.type, @enumFromInt(args[i].i)),
+                                .@"enum" => @field(payload_data, f_name) = @as(F, @enumFromInt(args[i].i)),
                                 else => unreachable,
                             }
                         }
@@ -295,7 +297,7 @@ fn Dispatcher(comptime Obj: type, comptime Data: type) type {
                     const HandlerFn = fn (*Obj, Payload, Data) void;
                     @as(*const HandlerFn, @ptrCast(@alignCast(implementation)))(
                         @as(*Obj, @ptrCast(object)),
-                        @unionInit(Payload, payload_field.name, payload_data),
+                        @unionInit(Payload, payload_field_name, payload_data),
                         @as(Data, @ptrFromInt(@intFromPtr(object.getUserData()))),
                     );
 

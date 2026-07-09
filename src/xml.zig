@@ -62,7 +62,7 @@ pub const Parser = struct {
                 },
                 ':', 'A'...'Z', '_', 'a'...'z' => {
                     const angle = mem.indexOfScalar(u8, p.document, '>') orelse return null;
-                    if (mem.indexOfScalar(u8, p.document[0..angle], ' ')) |space| {
+                    if (mem.indexOfAny(u8, p.document[0..angle], " \t\r\n")) |space| {
                         const ev = Event{ .open_tag = p.document[1..space] };
                         p.current_tag = ev.open_tag;
                         p.document = p.document[space..];
