@@ -36,7 +36,12 @@ pub const Server = opaque {
         // Don't use wayland-0
         var i: u32 = 1;
         while (i <= 32) : (i += 1) {
-            const name = std.fmt.bufPrintZ(buf, "wayland-{}", .{i}) catch unreachable;
+            // Newer zig dropped fmt.bufPrintZ in favor of mem.printSentinel;
+            // branch so older releases still build.
+            const name = if (@hasDecl(std.mem, "printSentinel"))
+                std.mem.printSentinel(buf, "wayland-{}", .{i}, 0) catch unreachable
+            else
+                std.fmt.bufPrintZ(buf, "wayland-{}", .{i}) catch unreachable;
             _server.addSocket(name.ptr) catch continue;
             return name;
         }
