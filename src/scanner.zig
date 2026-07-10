@@ -69,7 +69,7 @@ pub fn main(init: std.process.Init) !void {
     const generated = try buffer.toOwnedSliceSentinel(0);
     defer gpa.free(generated);
 
-    var tree = try std.zig.Ast.parse(gpa, generated, .zig);
+    var tree = try std.zig.Ast.parse(gpa, generated, .{});
     defer tree.deinit(gpa);
 
     var threaded_io = Io.Threaded.init_single_threaded;
