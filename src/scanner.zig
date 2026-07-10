@@ -69,8 +69,8 @@ pub fn main(init: std.process.Init) !void {
     const generated = try buffer.toOwnedSliceSentinel(0);
     defer gpa.free(generated);
 
-    // zig HEAD replaced Ast.parse's Mode arg with a ParseOptions struct;
-    // branch on it so released master binaries still build the scanner.
+    // Older zig releases take Ast.Mode instead of ParseOptions here;
+    // branch so they can still build the scanner.
     var tree = if (@hasDecl(std.zig.Ast, "ParseOptions"))
         try std.zig.Ast.parse(gpa, generated, .{})
     else
