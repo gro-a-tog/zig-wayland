@@ -69,7 +69,12 @@ pub fn main(init: std.process.Init) !void {
     const generated = try buffer.toOwnedSliceSentinel(0);
     defer gpa.free(generated);
 
-    var tree = try std.zig.Ast.parse(gpa, generated, .{});
+    // zig HEAD replaced Ast.parse's Mode arg with a ParseOptions struct;
+    // branch on it so released master binaries still build the scanner.
+    var tree = if (@hasDecl(std.zig.Ast, "ParseOptions"))
+        try std.zig.Ast.parse(gpa, generated, .{})
+    else
+        try std.zig.Ast.parse(gpa, generated, .zig);
     defer tree.deinit(gpa);
 
     var threaded_io = Io.Threaded.init_single_threaded;
