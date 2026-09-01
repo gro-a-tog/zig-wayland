@@ -183,10 +183,7 @@ const Scanner = struct {
 
     fn init(targets: []const Target) !Scanner {
         return Scanner{
-            .remaining_targets = .{
-                .items = try gpa.dupe(Target, targets),
-                .capacity = targets.len,
-            },
+            .remaining_targets = .fromOwnedSlice(try gpa.dupe(Target, targets)),
         };
     }
 
