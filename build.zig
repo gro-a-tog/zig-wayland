@@ -104,15 +104,11 @@ pub const Scanner = struct {
     pub fn create(b: *Build, options: Options) *Scanner {
         const wayland_xml: Build.LazyPath = options.wayland_xml orelse blk: {
             const pc_output = b.run(&.{ "pkg-config", "--variable=pkgdatadir", "wayland-scanner" });
-            break :blk .{
-                .cwd_relative = b.pathJoin(&.{ mem.trim(u8, pc_output, &std.ascii.whitespace), "wayland.xml" }),
-            };
+            break :blk b.graph.cwdRelativePath(b.pathJoin(&.{ mem.trim(u8, pc_output, &std.ascii.whitespace), "wayland.xml" }));
         };
         const wayland_protocols: Build.LazyPath = options.wayland_protocols orelse blk: {
             const pc_output = b.run(&.{ "pkg-config", "--variable=pkgdatadir", "wayland-protocols" });
-            break :blk .{
-                .cwd_relative = mem.trim(u8, pc_output, &std.ascii.whitespace),
-            };
+            break :blk b.graph.cwdRelativePath(mem.trim(u8, pc_output, &std.ascii.whitespace));
         };
 
         const exe = b.addExecutable(.{
@@ -132,7 +128,7 @@ pub const Scanner = struct {
         const run = b.addRunArtifact(exe);
 
         run.addArg("-o");
-        const result = run.addOutputFileArg("wayland.zig");
+        const result = run.addOutputFileArg2("wayland.zig", .{});
 
         run.addArg("-i");
         run.addFileArg(wayland_xml);
@@ -169,7 +165,7 @@ pub const Scanner = struct {
     /// Code is always generated for wl_display, wl_registry, wl_callback, and wl_buffer.
     pub fn generate(scanner: *Scanner, global_interface: []const u8, version: u32) void {
         var buffer: [32]u8 = undefined;
-        const version_str = std.fmt.bufPrint(&buffer, "{}", .{version}) catch unreachable;
+        const version_str = std.mem.print(&buffer, "{}", .{version}) catch unreachable;
 
         scanner.run.addArgs(&.{ "-g", global_interface, version_str });
     }

@@ -27,7 +27,7 @@ pub const Parser = struct {
         switch (p.peek(0) orelse return null) {
             '<' => switch (p.peek(1) orelse return null) {
                 '?' => {
-                    if (mem.indexOf(u8, p.document[2..], "?>")) |end| {
+                    if (mem.find(u8, p.document[2..], "?>")) |end| {
                         const ev = Event{ .processing_instruction = p.document[2 .. end + 2] };
                         p.document = p.document[end + 4 ..];
                         return ev;
@@ -35,7 +35,7 @@ pub const Parser = struct {
                 },
                 '/' => switch (p.peek(2) orelse return null) {
                     ':', 'A'...'Z', '_', 'a'...'z' => {
-                        if (mem.indexOfScalar(u8, p.document[3..], '>')) |end| {
+                        if (mem.findScalar(u8, p.document[3..], '>')) |end| {
                             const ev = Event{ .close_tag = p.document[2 .. end + 3] };
                             p.document = p.document[end + 4 ..];
                             return ev;
@@ -45,14 +45,14 @@ pub const Parser = struct {
                 },
                 '!' => switch (p.peek(2) orelse return null) {
                     '-' => if ((p.peek(3) orelse return null) == '-') {
-                        if (mem.indexOf(u8, p.document[3..], "-->")) |end| {
+                        if (mem.find(u8, p.document[3..], "-->")) |end| {
                             const ev = Event{ .comment = p.document[4 .. end + 3] };
                             p.document = p.document[end + 6 ..];
                             return ev;
                         }
                     },
                     '[' => if (mem.startsWith(u8, p.document[3..], "CDATA[")) {
-                        if (mem.indexOf(u8, p.document, "]]>")) |end| {
+                        if (mem.find(u8, p.document, "]]>")) |end| {
                             const ev = Event{ .character_data = p.document[9..end] };
                             p.document = p.document[end + 3 ..];
                             return ev;
@@ -61,15 +61,15 @@ pub const Parser = struct {
                     else => {},
                 },
                 ':', 'A'...'Z', '_', 'a'...'z' => {
-                    const angle = mem.indexOfScalar(u8, p.document, '>') orelse return null;
-                    if (mem.indexOfAny(u8, p.document[0..angle], " \t\r\n")) |space| {
+                    const angle = mem.findScalar(u8, p.document, '>') orelse return null;
+                    if (mem.findAny(u8, p.document[0..angle], " \t\r\n")) |space| {
                         const ev = Event{ .open_tag = p.document[1..space] };
                         p.current_tag = ev.open_tag;
                         p.document = p.document[space..];
                         p.mode = .attrs;
                         return ev;
                     }
-                    if (mem.indexOfScalar(u8, p.document[0..angle], '/')) |slash| {
+                    if (mem.findScalar(u8, p.document[0..angle], '/')) |slash| {
                         const ev = Event{ .open_tag = p.document[1..slash] };
                         p.current_tag = ev.open_tag;
                         p.document = p.document[slash..];
@@ -127,7 +127,7 @@ pub const Parser = struct {
         const c = p.peek(0) orelse return null;
         switch (c) {
             '\'', '"' => {
-                if (mem.indexOfScalar(u8, p.document[1..], c)) |end| {
+                if (mem.findScalar(u8, p.document[1..], c)) |end| {
                     const ev = Event{
                         .attribute = .{
                             .name = name,
@@ -167,7 +167,7 @@ pub const Parser = struct {
     }
 
     fn parseEntity(s: []const u8, buf: *[4]u8) ?usize {
-        const semi = mem.indexOfScalar(u8, s, ';') orelse return null;
+        const semi = mem.findScalar(u8, s, ';') orelse return null;
         const entity = s[0..semi];
         if (mem.eql(u8, entity, "lt")) {
             buf.* = mem.toBytes(@as(u32, '<'));

@@ -10,8 +10,8 @@ const log = std.log.scoped(.@"zig-wayland");
 
 const xml = @import("xml.zig");
 
-const gpa = debug_allocator.allocator();
-var debug_allocator = std.heap.DebugAllocator(.{}){};
+const gpa = safe_allocator.allocator();
+var safe_allocator: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{});
 
 pub const Target = struct {
     /// Name of the target global interface
@@ -25,7 +25,7 @@ pub const Target = struct {
 };
 
 pub fn main(init: std.process.Init) !void {
-    defer assert(debug_allocator.deinit() == .ok);
+    defer assert(safe_allocator.deinit() == 0);
 
     var protocols: std.ArrayList([]const u8) = .empty;
     defer protocols.deinit(gpa);
@@ -69,12 +69,7 @@ pub fn main(init: std.process.Init) !void {
     const generated = try buffer.toOwnedSliceSentinel(0);
     defer gpa.free(generated);
 
-    // Older zig releases take Ast.Mode instead of ParseOptions here;
-    // branch so they can still build the scanner.
-    var tree = if (@hasDecl(std.zig.Ast, "ParseOptions"))
-        try std.zig.Ast.parse(gpa, generated, .{})
-    else
-        try std.zig.Ast.parse(gpa, generated, .zig);
+    var tree = try std.zig.Ast.parse(gpa, generated, .{});
     defer tree.deinit(gpa);
 
     var threaded_io = Io.Threaded.init_single_threaded;
@@ -179,7 +174,7 @@ const Scanner = struct {
     server: Map = .empty,
     common: Map = .empty,
 
-    remaining_targets: std.ArrayListUnmanaged(Target),
+    remaining_targets: std.ArrayList(Target),
 
     fn init(targets: []const Target) !Scanner {
         return Scanner{
@@ -690,7 +685,7 @@ const Interface = struct {
             if (has_error) {
                 try writer.print(
                     \\pub fn postError(_{[interface]f}: *{[type]f}, _err: Error, _message: [*:0]const u8) void {{
-                    \\    return @as(*server.wl.Resource, @ptrCast(_{[interface]f})).postError(@intCast(@intFromEnum(_err)), _message);
+                    \\    return @as(*server.wl.Resource, @ptrCast(_{[interface]f})).postError(@intCast(@backingInt(_err)), _message);
                     \\}}
                 , .{
                     .interface = fmtId(trimPrefix(interface.name)),
@@ -980,7 +975,7 @@ const Message = struct {
                             const c_type = if (arg.kind == .uint) "u32" else "i32";
                             try writer.print(
                                 \\ )) {{
-                                \\    .@"enum" => @as({[ct]s}, @intCast(@intFromEnum(_{[an]f}))),
+                                \\    .@"enum" => @as({[ct]s}, @intCast(@backingInt(_{[an]f}))),
                                 \\    .@"struct" => @bitCast(_{[an]f}),
                                 \\    else => unreachable,
                                 \\ }}
@@ -1168,9 +1163,9 @@ const Arg = struct {
         switch (arg.kind) {
             .int, .uint => {
                 if (arg.enum_name) |name| {
-                    if (mem.indexOfScalar(u8, name, '.')) |dot_index| {
+                    if (mem.findScalar(u8, name, '.')) |dot_index| {
                         // Turn a reference like wl_shm.format into common.wl.shm.Format
-                        const us_index = mem.indexOfScalar(u8, name, '_') orelse 0;
+                        const us_index = mem.findScalar(u8, name, '_') orelse 0;
                         try writer.print("common.{s}.{s}{f}", .{
                             name[0..us_index],
                             name[us_index + 1 .. dot_index + 1],
@@ -1331,18 +1326,18 @@ const Entry = struct {
     // Return numeric value of enum entry. Can be base 10 and hexadecimal notation.
     fn intValue(e: Entry) u32 {
         return fmt.parseInt(u32, e.value, 10) catch blk: {
-            const index = mem.indexOfScalar(u8, e.value, 'x').?;
+            const index = mem.findScalar(u8, e.value, 'x').?;
             break :blk fmt.parseInt(u32, e.value[index + 1 ..], 16) catch @panic("Can't parse enum entry.");
         };
     }
 };
 
 fn prefix(s: []const u8) ?[]const u8 {
-    return s[0 .. mem.indexOfScalar(u8, s, '_') orelse return null];
+    return s[0 .. mem.findScalar(u8, s, '_') orelse return null];
 }
 
 fn trimPrefix(s: []const u8) []const u8 {
-    return s[mem.indexOfScalar(u8, s, '_').? + 1 ..];
+    return s[mem.findScalar(u8, s, '_').? + 1 ..];
 }
 
 const Case = enum { title, camel };

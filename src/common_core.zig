@@ -237,19 +237,19 @@ const Fixed = enum(i32) {
     _,
 
     pub fn toInt(f: Fixed) i24 {
-        return @truncate(@intFromEnum(f) >> 8);
+        return @truncate(@backingInt(f) >> 8);
     }
 
     pub fn fromInt(i: i24) Fixed {
-        return @enumFromInt(@as(i32, i) << 8);
+        return @fromBackingInt(@as(i32, i) << 8);
     }
 
     pub fn toDouble(f: Fixed) f64 {
-        return @as(f64, @floatFromInt(@intFromEnum(f))) / 256;
+        return @as(f64, @floatFromInt(@backingInt(f))) / 256;
     }
 
     pub fn fromDouble(d: f64) Fixed {
-        return @enumFromInt(@as(i32, @intFromFloat(d * 256)));
+        return @fromBackingInt(@as(i32, @intFromFloat(d * 256)));
     }
 };
 
@@ -288,7 +288,7 @@ fn Dispatcher(comptime Obj: type, comptime Data: type) type {
                                 // objects, strings, arrays
                                 .pointer, .optional => @field(payload_data, f_name) = @as(F, @ptrFromInt(@intFromPtr(args[i].o))),
                                 // non-bitfield enums
-                                .@"enum" => @field(payload_data, f_name) = @as(F, @enumFromInt(args[i].i)),
+                                .@"enum" => @field(payload_data, f_name) = @as(F, @fromBackingInt(@intCast(args[i].i))),
                                 else => unreachable,
                             }
                         }
