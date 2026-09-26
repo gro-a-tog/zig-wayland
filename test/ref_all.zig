@@ -18,3 +18,35 @@ fn refInterfaces(comptime namespace: type) void {
         };
     }
 }
+
+// Generic and inline, the event loop helpers escape refAllDecls; call them.
+test "event loop fd sources" {
+    const wl = wayland.server.wl;
+    const linux = std.os.linux;
+
+    const loop = try wl.EventLoop.create();
+    defer loop.destroy();
+
+    var fds: [2]linux.fd_t = undefined;
+    try std.testing.expectEqual(.SUCCESS, linux.errno(linux.pipe(&fds)));
+    defer for (fds) |fd| {
+        _ = linux.close(fd);
+    };
+
+    const Seen = struct {
+        mask: ?wl.EventMask = null,
+
+        fn handle(_: c_int, mask: wl.EventMask, seen: *@This()) c_int {
+            seen.mask = mask;
+            return 0;
+        }
+    };
+    var seen: Seen = .{};
+    const source = try loop.addFd(*Seen, fds[0], .{ .readable = true }, Seen.handle, &seen);
+    defer source.remove();
+    try source.fdUpdate(.{ .readable = true });
+
+    try std.testing.expectEqual(1, linux.write(fds[1], "x", 1));
+    try loop.dispatch(0);
+    try std.testing.expect(seen.mask.?.readable);
+}
