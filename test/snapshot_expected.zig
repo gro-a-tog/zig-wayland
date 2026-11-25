@@ -1532,7 +1532,7 @@ pub const server = struct {
             };
         }
 
-        pub const EventMask = packed struct(u32) {
+        pub const EventMask = bitpack struct(u32) {
             readable: bool = false,
             writable: bool = false,
             hangup: bool = false,
@@ -4240,7 +4240,7 @@ const common = struct {
                     },
                 },
             };
-            const Capability = packed struct(u32) {
+            const Capability = bitpack struct(u32) {
                 pointer: bool = false,
                 keyboard: bool = false,
                 touch: bool = false,
@@ -4670,7 +4670,7 @@ const common = struct {
                 flipped_270 = 7,
                 _,
             };
-            const Mode = packed struct(u32) {
+            const Mode = bitpack struct(u32) {
                 current: bool = false,
                 preferred: bool = false,
                 _padding2: bool = false,

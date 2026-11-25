@@ -458,7 +458,7 @@ pub fn Signal(comptime T: type) type {
     };
 }
 
-pub const EventMask = packed struct(u32) {
+pub const EventMask = bitpack struct(u32) {
     readable: bool = false,
     writable: bool = false,
     hangup: bool = false,

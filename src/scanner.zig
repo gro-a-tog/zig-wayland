@@ -1251,7 +1251,7 @@ const Enum = struct {
         try writer.print("const {f}", .{titleCase(e.name)});
 
         if (e.bitfield) {
-            try writer.writeAll(" = packed struct(u32) {");
+            try writer.writeAll(" = bitpack struct(u32) {");
             for (0..32) |i| {
                 for (e.entries) |entry| {
                     if (entry.since > target_version) continue;
