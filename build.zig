@@ -84,8 +84,6 @@ pub fn build(b: *Build) void {
     }
 }
 
-const zig_wayland_build_zig = @This();
-
 pub const Scanner = struct {
     run: *Build.Step.Run,
     result: Build.LazyPath,
@@ -99,6 +97,10 @@ pub const Scanner = struct {
         /// Path to the wayland-protocols installation.
         /// If null, the output of `pkg-config --variable=pkgdatadir wayland-protocols` will be used.
         wayland_protocols: ?Build.LazyPath = null,
+        /// The zig-wayland package whose scanner runs, as `b.dependency`
+        /// gives it to a package that depends on zig-wayland. Null in
+        /// zig-wayland's own build, which runs the scanner of its own root.
+        dependency: ?*Build.Dependency = null,
     };
 
     pub fn create(b: *Build, options: Options) *Scanner {
@@ -114,13 +116,10 @@ pub const Scanner = struct {
         const exe = b.addExecutable(.{
             .name = "zig-wayland-scanner",
             .root_module = b.createModule(.{
-                .root_source_file = blk: {
-                    if (b.available_deps.len > 0) {
-                        break :blk b.dependencyFromBuildZig(zig_wayland_build_zig, .{}).path("src/scanner.zig");
-                    } else {
-                        break :blk b.path("src/scanner.zig");
-                    }
-                },
+                .root_source_file = if (options.dependency) |dependency|
+                    dependency.path("src/scanner.zig")
+                else
+                    b.path("src/scanner.zig"),
                 .target = b.graph.host,
             }),
         });

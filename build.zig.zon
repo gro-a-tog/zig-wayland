@@ -1,7 +1,7 @@
 .{
     .name = .wayland,
     .version = "0.5.0-dev",
-    .minimum_zig_version = "0.15.0",
+    .minimum_zig_version = "0.18.0-dev.1727+dc7c69682",
     .paths = .{
         "build.zig",
         "build.zig.zon",

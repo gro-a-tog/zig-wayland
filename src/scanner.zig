@@ -357,22 +357,22 @@ const Protocol = struct {
     }
 
     fn find_globals(arena: mem.Allocator, interfaces: std.array_hash_map.String(Interface)) ![]const Global {
-        var non_globals = std.StringHashMap(void).init(gpa);
-        defer non_globals.deinit();
+        var non_globals: std.hash_map.String(void) = .empty;
+        defer non_globals.deinit(gpa);
 
         for (interfaces.values()) |interface| {
             assert(!Interface.version_locked(interface.name));
             for (interface.requests) |message| {
                 if (message.kind == .constructor) {
                     if (message.kind.constructor) |child_interface_name| {
-                        try non_globals.put(child_interface_name, {});
+                        try non_globals.put(gpa, child_interface_name, {});
                     }
                 }
             }
             for (interface.events) |message| {
                 if (message.kind == .constructor) {
                     if (message.kind.constructor) |child_interface_name| {
-                        try non_globals.put(child_interface_name, {});
+                        try non_globals.put(gpa, child_interface_name, {});
                     }
                 }
             }
