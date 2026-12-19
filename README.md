@@ -1,5 +1,28 @@
 # zig-wayland
 
+This is a fork of [zig-wayland](https://codeberg.org/ifreund/zig-wayland) that
+builds with Zig master and fixes three bugs. It is upstream commit 6fa2561
+with these changes. It is tested with Zig 0.18.0-dev.1727+dc7c69682, the
+minimum version in `build.zig.zon`. Fetch the `master` branch:
+`zig fetch --save git+https://github.com/gro-a-tog/zig-wayland#master`.
+
+- **`Scanner.create` takes the package.** Zig master removed
+  `std.Build.dependencyFromBuildZig`, which the scanner used to find its own
+  source. Pass the dependency in:
+  `Scanner.create(b, .{ .dependency = b.dependency("wayland", .{}) })`.
+- **`EventLoop.addFd` compiles.** It passes its event mask to libwayland as
+  the `u32` that libwayland takes. Upstream passes the `EventMask` struct, so
+  no call to `addFd` compiles.
+- **Scanner fixes.** The XML parser ends a tag name at any whitespace, not
+  only at a space. The scanner generates `postError` only when the
+  interface's `error` enum exists at the target version.
+
+Zig master also removed `exe.linkLibC()` and `exe.linkSystemLibrary()`, which
+the `build.zig` example below calls. Set `.link_libc = true` in
+`b.createModule` and call
+`exe.root_module.linkSystemLibrary("wayland-client", .{})` instead. The
+`example/hello` project still uses the old calls and does not build.
+
 Zig 0.15 bindings and protocol scanner for libwayland.
 
 The main repository is on [codeberg](https://codeberg.org/ifreund/zig-wayland),
